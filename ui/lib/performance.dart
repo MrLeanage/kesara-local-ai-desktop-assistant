@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
+import 'components/neural_panel.dart';
 
 const weights = <String, int>{
   'Reasoning':15,'Autonomous execution':15,'Software engineering':15,
@@ -96,10 +97,10 @@ class _PerformancePageState extends State<PerformancePage> {
 
   Widget metric(String label, String value) => SizedBox(
     width: 210,
-    child: Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+    child: NeuralPanel(padding: const EdgeInsets.all(20), child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [Text(label), const SizedBox(height: 8), Text(value, style: Theme.of(context).textTheme.headlineSmall)],
-    ))),
+    )),
   );
 
   Widget bar(String label, Object? value) {

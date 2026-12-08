@@ -1,7 +1,9 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../core/bridge.dart';
+import '../core/theme.dart';
+import '../components/neural_panel.dart';
+import '../components/neural_orb.dart';
 
 class ChatWorkspace extends StatefulWidget {
   const ChatWorkspace({super.key, required this.bridge});
@@ -19,6 +21,9 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
   String status = 'Connecting to Kesara';
   String partial = '';
   String project = '';
+  String model = 'Not connected';
+  String activity = 'No tool activity';
+  String issue = '';
   String? approval;
   String approvalText = '';
   bool busy = false;
@@ -46,7 +51,8 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
       }
       setState(() {
         ready = true;
-        status = '${info['provider']} · ${info['model']}';
+        model = '${info['provider']} · ${info['model']}';
+        status = 'Ready';
         project = info['project'].toString();
         history = items;
       });
@@ -70,11 +76,15 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
           partial = '';
           messages.add(('Kesara', value.toString()));
           if (voiceReplies) {
-            unawaited(request('speak', {'text': value.toString()}));
+            speaking = true;
+            unawaited(speakReply(value.toString()));
           }
         case 'assistant':
         case 'tool':
           messages.add((event['event'] == 'tool' ? 'Activity' : 'Kesara', value.toString()));
+          if (event['event'] == 'tool') {
+            activity = value.toString();
+          }
         case 'approval':
           approval = value['id'].toString();
           approvalText = value['description'].toString();
@@ -98,6 +108,8 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
           approval = null;
           status = value.toString();
         case 'error':
+          issue = value.toString();
+          status = issue;
         case 'status':
         case 'no_speech':
           status = value.toString();
@@ -118,6 +130,16 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
         setState(() => status = error.toString());
       }
       rethrow;
+    }
+  }
+
+  Future<void> speakReply(String text) async {
+    try {
+      await request('speak', {'text': text});
+    } catch (_) {
+      if (mounted) {
+        setState(() => speaking = false);
+      }
     }
   }
 
@@ -244,6 +266,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
 
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 1250;
     return Row(children: [
       SizedBox(width: 218, child: Column(children: [
         Padding(padding: const EdgeInsets.all(14), child: FilledButton.tonalIcon(
@@ -277,11 +300,11 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
         Expanded(child: messages.isEmpty && partial.isEmpty
           ? Center(child: SingleChildScrollView(padding: const EdgeInsets.all(28), child: Column(
             children: [
-              NeuralOrb(active: busy || recording),
+              NeuralOrb(active: busy || recording || speaking),
               const SizedBox(height: 24),
               Text('What shall we accomplish?', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
               const SizedBox(height: 8),
-              const Text('Your personal intelligence workspace'),
+              Text(ready ? 'NEURAL CORE / ONLINE' : 'NEURAL CORE / OFFLINE', style: const TextStyle(color: NeuralTheme.cyan, letterSpacing: 3, fontSize: 12)),
               const SizedBox(height: 24),
               Wrap(spacing: 10, runSpacing: 10, children: [
                 for (final prompt in ['Inspect this project', 'Explain the architecture', 'Help me plan my work'])
@@ -303,7 +326,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
               FilledButton(onPressed: () => decide(true), child: const Text('Allow once')),
             ]),
           ]))),
-        Padding(padding: const EdgeInsets.all(18), child: Card(child: Padding(
+        Padding(padding: const EdgeInsets.all(18), child: NeuralPanel(
           padding: const EdgeInsets.all(12), child: Column(children: [
             TextField(controller: input, minLines: 1, maxLines: 5,
               decoration: const InputDecoration(hintText: 'Ask Kesara anything…', border: InputBorder.none)),
@@ -318,8 +341,21 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
                 icon: const Icon(Icons.arrow_upward), label: const Text('Send')),
             ]),
           ]),
-        ))),
+        )),
       ])),
+      if (wide) SizedBox(width: 280, child: Padding(
+        padding: const EdgeInsets.all(12), child: NeuralPanel(child: ListView(children: [
+          const Text('INTELLIGENCE / TELEMETRY', style: TextStyle(color: NeuralTheme.cyan, letterSpacing: 1.4, fontSize: 12)),
+          const SizedBox(height: 24),
+          Telemetry(label: 'AI ENGINE', value: model, icon: Icons.memory),
+          Telemetry(label: 'TASK STATE', value: busy ? 'Executing / thinking' : status, icon: Icons.insights),
+          Telemetry(label: 'VOICE', value: recording ? 'Capturing' : speaking ? 'Speaking' : 'Standby', icon: Icons.mic_none),
+          Telemetry(label: 'SECURITY', value: approval == null ? 'Approval required for protected actions' : 'Awaiting your decision', icon: Icons.shield_outlined),
+          Telemetry(label: 'PROJECT', value: project, icon: Icons.folder_open),
+          Telemetry(label: 'LATEST ACTIVITY', value: activity.length > 500 ? activity.substring(0, 500) : activity, icon: Icons.terminal),
+          if (issue.isNotEmpty) Telemetry(label: 'LAST ERROR', value: issue, icon: Icons.error_outline),
+        ])),
+      )),
     ]);
   }
 
@@ -334,38 +370,4 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
           ],
         )))),
   );
-}
-
-class NeuralOrb extends StatelessWidget {
-  const NeuralOrb({super.key, required this.active});
-  final bool active;
-  @override
-  Widget build(BuildContext context) => SizedBox(width: 190, height: 190,
-    child: CustomPaint(painter: _OrbPainter(active), child: const Center(
-      child: Icon(Icons.auto_awesome, color: Color(0xffa7fff4), size: 45))));
-}
-
-class _OrbPainter extends CustomPainter {
-  _OrbPainter(this.active);
-  final bool active;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2;
-    canvas.drawCircle(center, radius, Paint()..shader = RadialGradient(
-      colors: const [Color(0xff246f80), Color(0xff102337), Color(0x00102337)],
-    ).createShader(Rect.fromCircle(center: center, radius: radius)));
-    final paint = Paint()..color = const Color(0xff65d9df).withValues(alpha: active ? .8 : .4)
-      ..style = PaintingStyle.stroke..strokeWidth = 1;
-    for (var i = 1; i <= 4; i++) {
-      canvas.drawCircle(center, radius * i / 5, paint);
-    }
-    for (var i = 0; i < 24; i++) {
-      final angle = i * math.pi / 12;
-      final offset = Offset(math.cos(angle), math.sin(angle));
-      canvas.drawLine(center + offset * radius * .88, center + offset * radius * .95, paint);
-    }
-  }
-  @override
-  bool shouldRepaint(_OrbPainter oldDelegate) => oldDelegate.active != active;
 }

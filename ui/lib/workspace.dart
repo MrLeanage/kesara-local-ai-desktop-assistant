@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/bridge.dart';
 import 'features/chat.dart';
 import 'performance.dart';
+import 'core/theme.dart';
 
 class Workspace extends StatefulWidget {
   const Workspace({super.key, this.connectBackend = true});
@@ -26,7 +27,7 @@ class _WorkspaceState extends State<Workspace> {
     return Scaffold(
       body: SafeArea(child: Row(children: [
         NavigationRail(
-          backgroundColor: const Color(0xff111a2b),
+          backgroundColor: NeuralTheme.surface,
           selectedIndex: selected,
           onDestinationSelected: (index) => setState(() => selected = index),
           labelType: NavigationRailLabelType.all,
