@@ -16,7 +16,15 @@ function Invoke-Checked {
 Push-Location $root
 try {
     if (-not (Test-Path $python)) {
-        throw 'Python virtual environment missing. Complete docs/SETUP.md first.'
+        Write-Host '[Setup] Creating Python 3.13 virtual environment'
+        $py = Get-Command py.exe -ErrorAction SilentlyContinue
+        if (-not $py) {
+            throw 'Python launcher not found. Install Python 3.13 for Windows, then rerun this command.'
+        }
+        Invoke-Checked $py.Source @('-3.13','-m','venv','.venv')
+        if (-not (Test-Path $python)) {
+            throw 'Virtual environment creation did not produce python.exe.'
+        }
     }
     $flutter = (Get-Command flutter -ErrorAction Stop).Source
     if (-not $SkipChecks) {

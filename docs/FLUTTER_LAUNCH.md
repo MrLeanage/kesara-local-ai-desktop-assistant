@@ -21,3 +21,5 @@ for development iteration. The production Tkinter launcher remains intact.
 The preview does not yet have full Flutter chat, voice, or companion parity.
 The launcher is not yet validated on Windows; coverage output is not proof
 of 100% coverage.
+
+The launcher creates a missing .venv using installed Python 3.13. The preview bridge and performance tests use the standard library; full voice dependencies still require the existing setup instructions.
