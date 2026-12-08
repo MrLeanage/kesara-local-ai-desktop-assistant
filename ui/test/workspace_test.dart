@@ -8,6 +8,7 @@ void main() {
     await tester.tap(find.text('View performance'));
     await tester.pumpAndSettle();
     expect(find.text('Performance intelligence'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('No benchmark records yet'), 300);
     expect(find.text('No benchmark records yet'), findsOneWidget);
   });
 }

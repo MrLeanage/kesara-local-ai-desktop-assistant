@@ -39,7 +39,26 @@ try {
     Set-Location $ui
     Write-Host '[3/5] Preparing Flutter Windows application'
     if (-not (Test-Path 'windows/CMakeLists.txt')) {
-        Invoke-Checked $flutter @('create','--platforms=windows','--project-name','kesara_workspace','.')
+        # Generate in isolation so SDK templates cannot modify application sources.
+        $scaffold = Join-Path ([System.IO.Path]::GetTempPath()) ("kesara-scaffold-" + [guid]::NewGuid().ToString('N'))
+        try {
+            Invoke-Checked $flutter @('create','--no-pub','--platforms=windows','--project-name','kesara_workspace',$scaffold)
+            Copy-Item (Join-Path $scaffold 'windows') -Destination (Join-Path $ui 'windows') -Recurse
+        } finally {
+            if (Test-Path $scaffold) { Remove-Item $scaffold -Recurse -Force }
+        }
+    }
+    # Earlier versions of this launcher created a default counter-app test.
+    # Only remove an untracked file that matches that known generated template.
+    $template = Join-Path $ui 'test\widget_test.dart'
+    if (Test-Path $template) {
+        $tracked = git ls-files -- 'test/widget_test.dart'
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to check generated test ownership.' }
+        $content = Get-Content $template -Raw
+        if (-not $tracked -and $content -match 'MyApp' -and $content -match 'Counter increments smoke test') {
+            Write-Host '[Setup] Removing obsolete generated counter test'
+            Remove-Item $template
+        }
     }
     Invoke-Checked $flutter @('pub','get')
 

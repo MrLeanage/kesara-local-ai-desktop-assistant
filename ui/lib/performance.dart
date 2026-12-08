@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const weights = <String, int>{
   'Reasoning':15,'Autonomous execution':15,'Software engineering':15,
@@ -103,7 +103,7 @@ class _PerformancePageState extends State<PerformancePage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('$label: ${grade(value)}'),
       const SizedBox(height: 4),
-      LinearProgressIndicator(value: valid ? (value as num).toDouble()/100 : 0, minHeight: 6, borderRadius: BorderRadius.circular(8)),
+      LinearProgressIndicator(value: valid ? value.toDouble()/100 : 0, minHeight: 6, borderRadius: BorderRadius.circular(8)),
     ]);
   }
 }
