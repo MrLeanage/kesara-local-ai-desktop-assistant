@@ -78,6 +78,7 @@ class App:
         self.folder_button=self.button(sidebar,'Choose project folder',self.choose_folder)
         self.folder_button.pack(fill='x',pady=5)
         self.button(sidebar,'Settings',self.settings).pack(fill='x',pady=5)
+        self.button(sidebar,'Performance',self.performance).pack(fill='x',pady=5)
         tk.Label(sidebar,text='WORKING FOLDER',bg=PANEL,fg=MUTED,font=('Segoe UI',8,'bold')).pack(anchor='w',pady=(12,6))
         self.folder_text=tk.StringVar(value=str(self.cwd))
         tk.Label(sidebar,textvariable=self.folder_text,bg=PANEL,fg=TEXT,wraplength=185,justify='left',font=('Segoe UI',9)).pack(anchor='w')
@@ -383,6 +384,10 @@ class App:
     def export(self):
         target=filedialog.asksaveasfilename(title='Export conversation',defaultextension='.txt',filetypes=[('Text file','*.txt')])
         if target: Path(target).write_text(self.chat.get('1.0','end'),encoding='utf-8')
+
+    def performance(self):
+        from src.performance.dashboard import dashboard
+        dashboard(self.root, core.BASE / 'data' / 'performance.sqlite3')
 
     def settings(self):
         window=tk.Toplevel(self.root); window.title('Kesara — Settings'); window.geometry('440x350'); window.configure(bg=BG)

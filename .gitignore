@@ -18,3 +18,5 @@ wheelhouse/
 *.spec
 *_before_*.py
 voice_vosk_backup.py
+
+/data/
