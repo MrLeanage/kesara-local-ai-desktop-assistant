@@ -62,7 +62,7 @@ def request_ollama(messages,on_partial=None,model=None,cancelled=None):
     with (BASE/'performance.jsonl').open('a',encoding='utf-8') as log:log.write(json.dumps(metrics)+'\n')
     return raw
 
-def request(messages,on_partial=None,cancelled=None):
+def request(messages,on_partial=None,cancelled=None,on_provider=None):
     """Route structured actions to the selected provider; fail back locally only
     for retryable provider outages, never for invalid responses or auth errors.
     """
@@ -71,6 +71,8 @@ def request(messages,on_partial=None,cancelled=None):
     for index,provider in enumerate(candidates):
         model=config['models'][provider]
         try:
+            if on_provider is not None:
+                on_provider(provider,model)
             if provider=='ollama':
                 return request_ollama(messages,on_partial,model,cancelled)
             return model_router.call_cloud(provider,model,messages,config)
@@ -301,7 +303,7 @@ def run_turn(prompt, messages, cwd, emit, confirm, cancelled):
         provider,model=model_router.chosen_model()
         emit('status','Thinking with '+provider+' · '+model+'...')
         try:
-            raw = request([{'role':'system','content':system}]+messages,on_partial=lambda text:emit('answer_partial',text),cancelled=cancelled)
+            raw = request([{'role':'system','content':system}]+messages,on_partial=lambda text:emit('answer_partial',text),cancelled=cancelled,on_provider=lambda p,m:emit('status','Thinking with '+p+' · '+m+'...'))
         except InterruptedError:
             emit('status','Stopped.'); return
         except (TimeoutError, OSError) as exc:

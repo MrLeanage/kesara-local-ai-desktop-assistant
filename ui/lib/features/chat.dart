@@ -151,6 +151,49 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
     }
   }
 
+  Future<void> chooseEngine() async {
+    if (selecting || busy || recording) {
+      return;
+    }
+    setState(() => selecting = true);
+    try {
+      final info = await request('model_status') as Map;
+      if (!mounted) {
+        return;
+      }
+      final selection = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+        title: const Text('AI engine'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Current: ${info['model']}'),
+          const SizedBox(height: 12),
+          const Text('NVIDIA Nemotron 3 Ultra runs in the cloud. Messages, saved preferences and selected project excerpts may be transmitted to NVIDIA. API quotas and charges depend on your account.'),
+          const SizedBox(height: 12),
+          Text(info['nvidia_key_available'] == true ? 'NVIDIA API key detected.' : 'Set NVIDIA_API_KEY locally, then restart Kesara.'),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          OutlinedButton(onPressed: () => Navigator.pop(context, 'ollama'), child: const Text('Use local Ollama')),
+          FilledButton(onPressed: info['nvidia_key_available'] == true ? () => Navigator.pop(context, 'nvidia') : null, child: const Text('I agree · use NVIDIA')),
+        ],
+      ));
+      if (selection == null || !mounted) {
+        return;
+      }
+      final result = await request('select_model', {'provider': selection, 'consent': selection == 'nvidia', 'fallback': true}) as Map;
+      if (mounted) {
+        setState(() {
+          model = "${result['provider']} · ${result['model']}";
+          status = 'AI engine selected';
+          issue = '';
+        });
+      }
+    } catch (_) {} finally {
+      if (mounted) {
+        setState(() => selecting = false);
+      }
+    }
+  }
+
   Future<void> speakReply(String text) async {
     try {
       await request('speak', {'text': text});
@@ -364,6 +407,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
             Text(status, maxLines: 2, overflow: TextOverflow.ellipsis),
           ])),
           if (!ready) TextButton(onPressed: connect, child: const Text('Connect')),
+          IconButton(tooltip: 'AI engine settings', onPressed: ready && !busy && !recording && !selecting ? chooseEngine : null, icon: const Icon(Icons.memory)),
           FilterChip(label: const Text('Voice replies'), selected: voiceReplies,
             onSelected: (value) => setState(() => voiceReplies = value)),
         ])),
@@ -416,7 +460,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
               decoration: const InputDecoration(hintText: 'Ask Kesara anything…', border: InputBorder.none)),
             Row(children: [
               IconButton(tooltip: recording ? 'Finish dictation' : 'Dictate',
-                onPressed: ready && !busy ? toggleVoice : null,
+                onPressed: ready && !busy && !selecting ? toggleVoice : null,
                 icon: Icon(recording ? Icons.stop_circle : Icons.mic_none)),
               if (recording) const Text('Listening / transcribing'),
               const Spacer(),

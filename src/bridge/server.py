@@ -11,6 +11,15 @@ def dispatch(session, request):
         import model_router
         provider, model = model_router.chosen_model()
         return {"provider": provider, "model": model, **session.project_info()}
+    if command == "model_status":
+        from .model_settings import status
+        return status()
+    if command == "select_model":
+        from .model_settings import select
+        with session.lock:
+            if session.worker is not None or session.voice_worker is not None:
+                raise RuntimeError("Finish the active task before switching models")
+            return select(request.get("provider"), request.get("consent"), request.get("fallback"))
     if command == "voice_start":
         return session.voice_start()
     if command == "voice_stop":
