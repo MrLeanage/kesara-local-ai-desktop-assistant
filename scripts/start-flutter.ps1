@@ -46,6 +46,12 @@ try {
         Invoke-Checked $python @('-m','unittest','discover','-s','tests/unit/bridge','-v')
         Invoke-Checked $python @('-m','unittest','discover','-s','tests/unit/performance','-v')
     }
+    Write-Host '[Setup] Checking configured AI model'
+    try {
+        Invoke-Checked $python @('-m','src.bridge.model_preflight')
+    } catch {
+        Write-Warning "AI model setup failed; workspace remains available. $_"
+    }
     Write-Host '[2/5] Exporting performance snapshot'
     Invoke-Checked $python @('-m','src.performance.export')
     $env:KESARA_PERFORMANCE_SNAPSHOT = (Resolve-Path 'data/performance-snapshot.json').Path
