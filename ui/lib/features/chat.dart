@@ -25,6 +25,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
   String activity = 'No tool activity';
   String issue = '';
   String voiceIssue = '';
+  bool taskFailed = false;
   double voiceLevel = 0;
   String? approval;
   String approvalText = '';
@@ -105,7 +106,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
           busy = false;
           partial = '';
           approval = null;
-          status = 'Ready';
+          status = taskFailed ? 'Task failed · see conversation' : 'Ready';
           unawaited(refreshHistory());
         case 'disconnected':
           ready = false;
@@ -120,7 +121,9 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
             voiceIssue = issue;
             status = 'Voice unavailable · text chat remains available';
           } else {
+            taskFailed = true;
             status = 'Task requires attention';
+            messages.add(('System', issue.contains('404') ? 'AI request failed (HTTP 404). Check that the configured model is installed and its endpoint is correct. See diagnostics.' : issue));
           }
         case 'status':
         case 'no_speech':
@@ -171,6 +174,9 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
     }
     setState(() {
       busy = true;
+      taskFailed = false;
+      issue = '';
+      status = 'Thinking';
       messages.add(('You', text));
       input.clear();
     });
@@ -180,6 +186,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
       if (mounted) {
         setState(() {
           busy = false;
+          taskFailed = true;
           input.text = text;
         });
       }
@@ -313,14 +320,22 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
             onSelected: (value) => setState(() => voiceReplies = value)),
         ])),
         const Divider(height: 1),
+        if (messages.isNotEmpty || partial.isNotEmpty)
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: NeuralPanel(
+            padding: const EdgeInsets.all(8), child: Row(children: [
+              NeuralOrb(active: busy || recording || speaking, ambient: true, size: 90, listening: recording, speaking: speaking, level: voiceLevel),
+              const SizedBox(width: 12),
+              Expanded(child: Text(recording ? 'LISTENING' : speaking ? 'SPEAKING' : busy ? 'PROCESSING' : taskFailed ? 'ATTENTION REQUIRED' : 'NEURAL PRESENCE / STANDBY', style: const TextStyle(color: NeuralTheme.cyan, letterSpacing: 1.5))),
+            ]),
+          )),
         Expanded(child: messages.isEmpty && partial.isEmpty
           ? Center(child: SingleChildScrollView(padding: const EdgeInsets.all(28), child: Column(
             children: [
-              NeuralOrb(active: busy || recording || speaking, listening: recording, speaking: speaking, level: voiceLevel),
+              NeuralOrb(active: busy || recording || speaking, ambient: true, listening: recording, speaking: speaking, level: voiceLevel),
               const SizedBox(height: 24),
               Text('What shall we accomplish?', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
               const SizedBox(height: 8),
-              Text(ready ? 'NEURAL CORE / ONLINE' : 'NEURAL CORE / OFFLINE', style: const TextStyle(color: NeuralTheme.cyan, letterSpacing: 3, fontSize: 12)),
+              Text(ready ? 'BACKEND / CONNECTED' : 'BACKEND / DISCONNECTED', style: const TextStyle(color: NeuralTheme.cyan, letterSpacing: 3, fontSize: 12)),
               const SizedBox(height: 24),
               Wrap(spacing: 10, runSpacing: 10, children: [
                 for (final prompt in ['Inspect this project', 'Explain the architecture', 'Help me plan my work'])

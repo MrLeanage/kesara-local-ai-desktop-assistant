@@ -2,11 +2,13 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 class NeuralOrb extends StatefulWidget {
-  const NeuralOrb({super.key, required this.active, this.listening = false, this.speaking = false, this.level = 0});
+  const NeuralOrb({super.key, required this.active, this.listening = false, this.speaking = false, this.level = 0, this.ambient = false, this.size = 260});
   final bool active;
   final bool listening;
   final bool speaking;
   final double level;
+  final bool ambient;
+  final double size;
   @override
   State<NeuralOrb> createState() => _NeuralOrbState();
 }
@@ -24,7 +26,7 @@ class _NeuralOrbState extends State<NeuralOrb> with SingleTickerProviderStateMix
     sync();
   }
   void sync() {
-    if (widget.active && !MediaQuery.disableAnimationsOf(context)) {
+    if ((widget.active || widget.ambient) && !MediaQuery.disableAnimationsOf(context)) {
       if (!motion.isAnimating) {
         motion.repeat();
       }
@@ -38,7 +40,7 @@ class _NeuralOrbState extends State<NeuralOrb> with SingleTickerProviderStateMix
     super.dispose();
   }
   @override
-  Widget build(BuildContext context) => RepaintBoundary(child: SizedBox(width: 260, height: 260,
+  Widget build(BuildContext context) => RepaintBoundary(child: SizedBox(width: widget.size, height: widget.size,
     child: CustomPaint(painter: OrbPainter(motion, widget.active, listening: widget.listening, speaking: widget.speaking, level: widget.level))));
 }
 
