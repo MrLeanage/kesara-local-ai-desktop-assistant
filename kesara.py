@@ -29,18 +29,22 @@ def partial_answer(raw):
     try: return json.loads('"'+value+'"')
     except json.JSONDecodeError: return None
 
-def request_ollama(messages,on_partial=None,model=None):
+def request_ollama(messages,on_partial=None,model=None,cancelled=None):
     streaming=on_partial is not None
-    data = json.dumps({'model':model or MODEL,'messages':messages,'stream':streaming,'format':SCHEMA,'options':{'num_ctx':8192,'num_predict':2048,'temperature':0.1,'num_thread':THREADS},'keep_alive':'1h'}).encode()
+    data = json.dumps({'model':model or MODEL,'messages':messages,'stream':streaming,'format':SCHEMA,'options':{'num_ctx':4096,'num_predict':1024,'temperature':0.1,'num_thread':THREADS},'keep_alive':'1h'}).encode()
     req = urllib.request.Request('http://127.0.0.1:11434/api/chat',data,{'Content-Type':'application/json'})
     started=time.monotonic()
     first_text=None
-    with urllib.request.urlopen(req,timeout=900) as response:
+    with urllib.request.urlopen(req,timeout=120) as response:
         if not streaming:
             result=json.loads(response.read());raw=result['message']['content']
         else:
             raw='';last=None;result={}
             for line in response:
+                if cancelled is not None and cancelled.is_set():
+                    raise InterruptedError('Inference cancelled')
+                if time.monotonic()-started > 180:
+                    raise TimeoutError('Local model exceeded the inference time budget')
                 if not line.strip():continue
                 chunk=json.loads(line)
                 if chunk.get('error'):raise RuntimeError(chunk['error'])
@@ -49,12 +53,16 @@ def request_ollama(messages,on_partial=None,model=None):
                 if text is not None and text!=last:
                     if first_text is None:first_text=time.monotonic()-started
                     on_partial(text);last=text
-                if chunk.get('done'):result=chunk
+                if chunk.get('done'):
+                    result=chunk
+                    break
+            if not result.get('done'):
+                raise RuntimeError('Ollama stream ended before completing the response')
     metrics={'time':datetime.datetime.now().isoformat(),'seconds':round(time.monotonic()-started,2),'first_text_seconds':round(first_text,2) if first_text is not None else None,'load_seconds':round(result.get('load_duration',0)/1e9,2),'prompt_seconds':round(result.get('prompt_eval_duration',0)/1e9,2),'generated_tokens':result.get('eval_count'),'threads':THREADS}
     with (BASE/'performance.jsonl').open('a',encoding='utf-8') as log:log.write(json.dumps(metrics)+'\n')
     return raw
 
-def request(messages,on_partial=None):
+def request(messages,on_partial=None,cancelled=None,on_provider=None):
     """Route structured actions to the selected provider; fail back locally only
     for retryable provider outages, never for invalid responses or auth errors.
     """
@@ -63,8 +71,10 @@ def request(messages,on_partial=None):
     for index,provider in enumerate(candidates):
         model=config['models'][provider]
         try:
+            if on_provider is not None:
+                on_provider(provider,model)
             if provider=='ollama':
-                return request_ollama(messages,on_partial,model)
+                return request_ollama(messages,on_partial,model,cancelled)
             return model_router.call_cloud(provider,model,messages,config)
         except model_router.ModelError as exc:
             if not exc.retryable or index==len(candidates)-1:
@@ -292,7 +302,14 @@ def run_turn(prompt, messages, cwd, emit, confirm, cancelled):
             emit('status','Stopped before the next action.'); return
         provider,model=model_router.chosen_model()
         emit('status','Thinking with '+provider+' · '+model+'...')
-        raw = request([{'role':'system','content':system}]+messages,on_partial=lambda text:emit('answer_partial',text))
+        try:
+            raw = request([{'role':'system','content':system}]+messages,on_partial=lambda text:emit('answer_partial',text),cancelled=cancelled,on_provider=lambda p,m:emit('status','Thinking with '+p+' · '+m+'...'))
+        except InterruptedError:
+            emit('status','Stopped.'); return
+        except (TimeoutError, OSError) as exc:
+            if cancelled.is_set():
+                emit('status','Stopped.'); return
+            raise RuntimeError('AI inference failed or timed out: '+str(exc)) from exc
         if cancelled.is_set():
             emit('status','Stopped before executing another action.'); return
         action = json.loads(raw)

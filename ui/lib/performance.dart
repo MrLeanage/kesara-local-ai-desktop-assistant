@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'components/neural_panel.dart';
 
 const weights = <String, int>{
   'Reasoning':15,'Autonomous execution':15,'Software engineering':15,
@@ -37,14 +38,18 @@ class _PerformancePageState extends State<PerformancePage> {
     return FutureBuilder<Map<String, dynamic>>(
       future: snapshot,
       builder: (context, state) {
-        if (state.hasError) return Center(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Performance snapshot unavailable'),
-            TextButton(onPressed: () => setState(() => snapshot = widget.source.load()), child: const Text('Retry')),
-          ],
-        ));
-        if (!state.hasData) return const Center(child: CircularProgressIndicator());
+        if (state.hasError) {
+          return Center(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Performance snapshot unavailable'),
+              TextButton(onPressed: () => setState(() => snapshot = widget.source.load()), child: const Text('Retry')),
+            ],
+          ));
+        }
+        if (!state.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final records = (state.data!['records'] as List).cast<Map<String, dynamic>>();
         final actual = records.where((r) => ['measurement','baseline'].contains(r['kind'])).firstOrNull;
         final prediction = records.where((r) => r['kind'] == 'prediction').firstOrNull;
@@ -92,10 +97,10 @@ class _PerformancePageState extends State<PerformancePage> {
 
   Widget metric(String label, String value) => SizedBox(
     width: 210,
-    child: Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+    child: NeuralPanel(padding: const EdgeInsets.all(20), child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [Text(label), const SizedBox(height: 8), Text(value, style: Theme.of(context).textTheme.headlineSmall)],
-    ))),
+    )),
   );
 
   Widget bar(String label, Object? value) {
@@ -103,7 +108,7 @@ class _PerformancePageState extends State<PerformancePage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('$label: ${grade(value)}'),
       const SizedBox(height: 4),
-      LinearProgressIndicator(value: valid ? (value as num).toDouble()/100 : 0, minHeight: 6, borderRadius: BorderRadius.circular(8)),
+      LinearProgressIndicator(value: valid ? value.toDouble()/100 : 0, minHeight: 6, borderRadius: BorderRadius.circular(8)),
     ]);
   }
 }

@@ -13,15 +13,17 @@ import urllib.request
 
 BASE=Path(__file__).resolve().parent
 SETTINGS=BASE/'model-settings.json'
-PROVIDERS=('ollama','gemini','groq','openrouter')
-KEY_NAMES={'gemini':'GEMINI_API_KEY','groq':'GROQ_API_KEY','openrouter':'OPENROUTER_API_KEY'}
+PROVIDERS=('ollama','gemini','groq','openrouter','nvidia')
+KEY_NAMES={'gemini':'GEMINI_API_KEY','groq':'GROQ_API_KEY','openrouter':'OPENROUTER_API_KEY','nvidia':'NVIDIA_API_KEY'}
 DEFAULT_MODELS={'ollama':'qwen2.5-coder:3b',
                 'gemini':'gemini-2.5-flash',
                 'groq':'openai/gpt-oss-20b',
-                'openrouter':'openrouter/free'}
+                'openrouter':'openrouter/free',
+                'nvidia':'nvidia/nemotron-3-ultra-550b-a55b'}
 ENDPOINTS={'gemini':'https://generativelanguage.googleapis.com/v1beta/models/',
            'groq':'https://api.groq.com/openai/v1/chat/completions',
-           'openrouter':'https://openrouter.ai/api/v1/chat/completions'}
+           'openrouter':'https://openrouter.ai/api/v1/chat/completions',
+           'nvidia':'https://integrate.api.nvidia.com/v1/chat/completions'}
 DEFAULT_SETTINGS={'provider':'ollama','cloud_consent':False,'fallback':False,'fallback_provider':'ollama',
                   'free_only':True,'models':DEFAULT_MODELS.copy()}
 class ModelError(RuntimeError):
@@ -109,6 +111,8 @@ def _openai_compatible(provider,model,messages):
            'X-Title':'Kesara Local AI'} if provider=='openrouter' else {}
     body={'model':model,'messages':messages,'temperature':0.1,'stream':False,
           'max_tokens':2048}
+    if provider=='nvidia':
+        body.update(max_tokens=4096, chat_template_kwargs={'force_nonempty_content':True})
     result=_post(ENDPOINTS[provider],body,{'Authorization':'Bearer '+key,**extra})
     try:return result['choices'][0]['message']['content']
     except (KeyError,IndexError,TypeError) as exc:
@@ -136,7 +140,7 @@ def _gemini(model,messages):
 
 def call_cloud(provider,model,messages,config=None):
     config=config or configuration()
-    if provider not in ('gemini','groq','openrouter'):
+    if provider not in ('gemini','groq','openrouter','nvidia'):
         raise ModelError('Unsupported cloud provider')
     if not config['cloud_consent']:
         raise ModelError('Cloud access is disabled. Enable consent in AI engine settings.')
