@@ -32,3 +32,8 @@ approval-policy.json
 # Private local model selection and cloud-sharing preferences
 model-settings.json
 model-settings.json.tmp
+
+/data/
+/ui/.dart_tool/
+/ui/build/
+/ui/.flutter-plugins-dependencies
