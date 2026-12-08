@@ -154,7 +154,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
 
   Future<void> newChat([String? path]) async {
     try {
-      await request('new', {if (path != null) 'path': path});
+      await request('new', {'path': ?path});
       final info = await request('info') as Map;
       if (mounted) {
         setState(() {
