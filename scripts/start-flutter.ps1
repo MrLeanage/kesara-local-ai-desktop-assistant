@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SkipChecks)
+param([switch]$SkipChecks, [switch]$ForceRestart)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $root '.venv\Scripts\python.exe'
@@ -13,8 +13,11 @@ function Invoke-Checked {
     }
 }
 
+. (Join-Path $PSScriptRoot 'stop-flutter-instance.ps1')
+
 Push-Location $root
 try {
+    Stop-KesaraFlutterInstance -Root $root -ForceRestart:$ForceRestart
     if (-not (Test-Path $python)) {
         Write-Host '[Setup] Creating Python 3.13 virtual environment'
         $py = Get-Command py.exe -ErrorAction SilentlyContinue
@@ -89,6 +92,7 @@ try {
             $env:KESARA_PERFORMANCE_SNAPSHOT = $snapshot
         }
     }
+    Stop-KesaraFlutterInstance -Root $root -ForceRestart:$ForceRestart
     Write-Host '[5/5] Launching Kesara Flutter workspace'
     Invoke-Checked $flutter @('run','-d','windows')
 } catch {

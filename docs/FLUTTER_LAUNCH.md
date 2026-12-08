@@ -23,3 +23,6 @@ The launcher is not yet validated on Windows; coverage output is not proof
 of 100% coverage.
 
 The launcher creates a missing .venv using installed Python 3.13. The preview bridge and performance tests use the standard library; full voice dependencies still require the existing setup instructions.
+
+## Existing process preflight
+The launcher closes existing Flutter windows from this checkout before setup and again before building. It waits up to five seconds for graceful shutdown. If a window refuses to close, save work and close it manually, or pass `-ForceRestart` to permit termination of the matched process. Other checkouts and unrelated Python/Ollama processes are not terminated. A lock held by another program still requires investigation.
