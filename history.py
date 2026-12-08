@@ -77,6 +77,10 @@ class ChatHistory:
             row = db.execute('SELECT project_path FROM conversations WHERE id=?', (conversation_id,)).fetchone()
             return row[0] if row else ''
 
+    def exists(self, conversation_id):
+        with self.lock, self._connect() as db:
+            return db.execute('SELECT 1 FROM conversations WHERE id=?', (conversation_id,)).fetchone() is not None
+
     def set_project(self, conversation_id, path):
         with self.lock, self._connect() as db:
             db.execute('UPDATE conversations SET project_path=? WHERE id=?',

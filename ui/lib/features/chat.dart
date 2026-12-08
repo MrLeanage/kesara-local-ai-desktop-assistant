@@ -34,6 +34,8 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
   bool speaking = false;
   bool voiceReplies = false;
   bool ready = false;
+  bool projectAvailable = true;
+  bool selecting = false;
 
   @override
   void initState() {
@@ -57,6 +59,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
         model = '${info['provider']} · ${info['model']}';
         status = 'Ready';
         project = info['project'].toString();
+        projectAvailable = info['project_available'] == true;
         history = items;
       });
     } catch (error) {
@@ -169,7 +172,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
 
   Future<void> send() async {
     final text = input.text.trim();
-    if (!ready || busy || recording || text.isEmpty) {
+    if (!ready || busy || recording || selecting || !projectAvailable || text.isEmpty) {
       return;
     }
     setState(() {
@@ -194,18 +197,29 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
   }
 
   Future<void> newChat([String? path]) async {
+    if (selecting) {
+      return;
+    }
+    setState(() => selecting = true);
     try {
       await request('new', {'path': ?path});
       final info = await request('info') as Map;
       if (mounted) {
         setState(() {
           messages.clear();
+          taskFailed = false;
+          issue = '';
+          status = 'Ready';
           partial = '';
           project = info['project'].toString();
         });
       }
       await refreshHistory();
-    } catch (_) {}
+    } catch (_) {} finally {
+      if (mounted) {
+        setState(() => selecting = false);
+      }
+    }
   }
 
   Future<void> chooseProject() async {
@@ -220,23 +234,57 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
     ));
     controller.dispose();
     if (path != null && path.isNotEmpty) {
-      await newChat(path);
+      if (!mounted || selecting) {
+        return;
+      }
+      setState(() => selecting = true);
+      try {
+        await request('rebind', {'path': path});
+        final info = await request('info') as Map;
+        if (mounted) {
+          setState(() {
+            project = info['project'].toString();
+            projectAvailable = info['project_available'] == true;
+            status = 'Ready';
+            issue = '';
+            taskFailed = false;
+          });
+        }
+        await refreshHistory();
+      } catch (_) {} finally {
+        if (mounted) {
+          setState(() => selecting = false);
+        }
+      }
     }
   }
 
   Future<void> openChat(List<dynamic> row) async {
+    if (selecting) {
+      return;
+    }
+    setState(() => selecting = true);
     try {
       final items = await request('select', {'id': row[0]}) as List;
+      final info = await request('info') as Map;
       if (mounted) {
         setState(() {
-          project = row[2].toString();
+          project = info['project'].toString();
+          projectAvailable = info['project_available'] == true;
+          status = projectAvailable ? 'Ready' : 'Archived conversation · select a project folder';
+          issue = '';
+          taskFailed = false;
           messages
             ..clear()
             ..addAll(items.map((r) => (r[0] == 'you' ? 'You' : 'Kesara', r[1].toString())));
           partial = '';
         });
       }
-    } catch (_) {}
+    } catch (_) {} finally {
+      if (mounted) {
+        setState(() => selecting = false);
+      }
+    }
   }
 
   Future<void> decide(bool allow) async {
@@ -293,18 +341,18 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
     return Row(children: [
       SizedBox(width: 218, child: Column(children: [
         Padding(padding: const EdgeInsets.all(14), child: FilledButton.tonalIcon(
-          onPressed: ready && !busy && !recording ? () => newChat() : null,
+          onPressed: ready && !busy && !recording && !selecting ? () => newChat() : null,
           icon: const Icon(Icons.add), label: const Text('New conversation'))),
         const Padding(padding: EdgeInsets.all(8), child: Text('CONVERSATIONS')),
         Expanded(child: ListView(children: [
           for (final row in history)
             ListTile(dense: true, leading: const Icon(Icons.chat_bubble_outline),
               title: Text(row[1].toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-              onTap: ready && !busy && !recording ? () => openChat(row as List<dynamic>) : null),
+              onTap: ready && !busy && !recording && !selecting ? () => openChat(row as List<dynamic>) : null),
         ])),
         ListTile(leading: const Icon(Icons.folder_open), title: const Text('Project workspace'),
           subtitle: Text(project, maxLines: 2, overflow: TextOverflow.ellipsis),
-          onTap: ready && !busy && !recording ? chooseProject : null),
+          onTap: ready && !busy && !recording && !selecting ? chooseProject : null),
       ])),
       const VerticalDivider(width: 1),
       Expanded(child: Column(children: [
@@ -320,6 +368,11 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
             onSelected: (value) => setState(() => voiceReplies = value)),
         ])),
         const Divider(height: 1),
+        if (!projectAvailable)
+          Padding(padding: const EdgeInsets.all(12), child: NeuralPanel(child: Row(children: [
+            const Expanded(child: Text('Original project unavailable. Your transcript is preserved. Choose a folder to resume.')),
+            TextButton(onPressed: ready && !busy && !selecting && !recording ? chooseProject : null, child: const Text('Select folder')),
+          ]))),
         if (messages.isNotEmpty || partial.isNotEmpty)
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: NeuralPanel(
             padding: const EdgeInsets.all(8), child: Row(children: [
@@ -368,7 +421,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
               if (recording) const Text('Listening / transcribing'),
               const Spacer(),
               if (busy) TextButton.icon(onPressed: stop, icon: const Icon(Icons.stop), label: const Text('Stop')),
-              FilledButton.icon(onPressed: ready && !busy && !recording ? send : null,
+              FilledButton.icon(onPressed: ready && !busy && !recording && !selecting && projectAvailable ? send : null,
                 icon: const Icon(Icons.arrow_upward), label: const Text('Send')),
             ]),
           ]),
@@ -382,7 +435,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
           Telemetry(label: 'TASK STATE', value: busy ? 'Executing / thinking' : status, icon: Icons.insights),
           Telemetry(label: 'VOICE', value: recording ? 'Capturing' : speaking ? 'Speaking' : voiceIssue.isNotEmpty ? 'Unavailable · see diagnostics' : 'Standby', icon: Icons.mic_none),
           Telemetry(label: 'SECURITY', value: approval == null ? 'Approval required for protected actions' : 'Awaiting your decision', icon: Icons.shield_outlined),
-          Telemetry(label: 'PROJECT', value: project, icon: Icons.folder_open),
+          Telemetry(label: 'PROJECT', value: projectAvailable ? project : 'Unavailable: $project', icon: Icons.folder_open),
           Telemetry(label: 'LATEST ACTIVITY', value: activity.length > 500 ? activity.substring(0, 500) : activity, icon: Icons.terminal),
           if (issue.isNotEmpty) Telemetry(label: 'LAST ERROR', value: issue, icon: Icons.error_outline),
         ])),

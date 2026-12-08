@@ -10,6 +10,7 @@ class Session:
         self.emit = emit
         self.cwd = core.PROJECTS.resolve()
         self.conversation = None
+        self.saved_project = str(self.cwd)
         self.messages = []
         self.cancelled = threading.Event()
         self.lock = threading.RLock()
@@ -27,10 +28,11 @@ class Session:
         with self.lock:
             if self.worker is not None:
                 raise RuntimeError("A task is running")
+            if not self.history.exists(conversation):
+                raise ValueError("Conversation does not exist")
             project = self.history.project(conversation)
-            if not project or not Path(project).is_dir():
-                raise ValueError("Conversation project unavailable")
-            self.cwd = Path(project).resolve()
+            self.saved_project = project
+            self.cwd = Path(project).resolve() if project and Path(project).is_dir() else None
             self.conversation = conversation
             self.messages = []
             return self.history.messages(conversation)
@@ -39,11 +41,33 @@ class Session:
         with self.lock:
             if self.worker is not None:
                 raise RuntimeError("A task is running")
-            folder = Path(path).resolve() if path else self.cwd
+            folder = Path(path).resolve() if path else (self.cwd or self.core.PROJECTS.resolve())
             if not folder.is_dir():
                 raise ValueError("Project folder unavailable")
             self.cwd = folder
+            self.saved_project = str(folder)
             self.conversation = self.history.create(str(folder))
+            self.messages = []
+            return self.conversation
+
+    def project_info(self):
+        with self.lock:
+            return {"project": self.saved_project, "project_available": self.cwd is not None and self.cwd.is_dir()}
+
+    def rebind(self, path):
+        with self.lock:
+            if self.worker is not None:
+                raise RuntimeError("A task is running")
+            if self.conversation is None:
+                return self.new(path)
+            if not isinstance(path, str) or not path.strip():
+                raise ValueError("Choose a valid project folder")
+            folder = Path(path).resolve()
+            if not folder.is_dir():
+                raise ValueError("Project folder unavailable")
+            self.history.set_project(self.conversation, folder)
+            self.cwd = folder
+            self.saved_project = str(folder)
             self.messages = []
             return self.conversation
 
@@ -53,6 +77,8 @@ class Session:
         with self.lock:
             if self.worker is not None:
                 raise RuntimeError("A task is running")
+            if self.cwd is None or not self.cwd.is_dir():
+                raise ValueError("Choose a valid project folder before sending messages")
             if self.conversation is None:
                 self.new()
             self.history.add(self.conversation, "you", prompt)

@@ -46,3 +46,33 @@ class SessionTest(unittest.TestCase):
             session.stop()
             thread.join(3)
             self.assertEqual(answers, [False])
+
+    def test_missing_project_preserves_archive_and_requires_rebind(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            history = ChatHistory(root/"history.db")
+            cid = history.create(str(root/"deleted"))
+            history.add(cid,"you","Old conversation")
+            session = Session(SimpleNamespace(PROJECTS=root),history,lambda _:None)
+            self.assertEqual(session.select(cid),[("you","Old conversation")])
+            self.assertFalse(session.project_info()["project_available"])
+            with self.assertRaisesRegex(ValueError,"valid project"):
+                session.send("hello")
+            with self.assertRaises(ValueError):
+                session.rebind(str(root/"missing"))
+            self.assertEqual(session.rebind(str(root)),cid)
+            self.assertTrue(session.project_info()["project_available"])
+            self.assertEqual(history.messages(cid),[("you","Old conversation")])
+
+    def test_empty_legacy_project_and_unknown_id(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            history = ChatHistory(root/"history.db")
+            cid = history.create()
+            session = Session(SimpleNamespace(PROJECTS=root),history,lambda _:None)
+            self.assertEqual(session.select(cid),[])
+            self.assertFalse(session.project_info()["project_available"])
+            with self.assertRaisesRegex(ValueError,"does not exist"):
+                session.select(cid+100)
+            self.assertNotEqual(session.new(),cid)
+            self.assertTrue(session.project_info()["project_available"])

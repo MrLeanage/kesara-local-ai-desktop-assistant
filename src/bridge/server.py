@@ -10,7 +10,7 @@ def dispatch(session, request):
     if command == "info":
         import model_router
         provider, model = model_router.chosen_model()
-        return {"provider": provider, "model": model, "project": str(session.cwd)}
+        return {"provider": provider, "model": model, **session.project_info()}
     if command == "voice_start":
         return session.voice_start()
     if command == "voice_stop":
@@ -21,6 +21,8 @@ def dispatch(session, request):
         return session.history.list_conversations()
     if command == "new":
         return session.new(request.get("path"))
+    if command == "rebind":
+        return session.rebind(request["path"])
     if command == "select":
         return session.select(request["id"])
     if command == "send":
