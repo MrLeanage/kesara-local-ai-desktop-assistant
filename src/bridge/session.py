@@ -15,6 +15,10 @@ class Session:
         self.lock = threading.RLock()
         self.worker = None
         self.pending = None
+        self.voice_worker = None
+        self.voice_cancel = threading.Event()
+        self.speaker = None
+        self.speech_worker = None
 
     def notify(self, kind, value):
         self.emit({"event": kind, "value": value})
@@ -98,3 +102,48 @@ class Session:
             self.cancelled.set()
             if self.pending:
                 self.pending["event"].set()
+
+    def voice_start(self):
+        with self.lock:
+            if self.worker or self.voice_worker or self.speech_worker:
+                raise RuntimeError("Kesara is busy")
+            self.voice_cancel.clear()
+            self.voice_worker = threading.Thread(target=self._capture, daemon=True)
+            self.voice_worker.start()
+
+    def _capture(self):
+        try:
+            import voice
+            voice.ensure_speech_model()
+            voice.record(self.voice_cancel, self.notify, device=voice.preferred_microphone())
+        except Exception as exc:
+            self.notify("error", "Voice unavailable: " + str(exc))
+        finally:
+            with self.lock:
+                self.voice_worker = None
+                self.notify("voice_done", None)
+
+    def voice_stop(self):
+        self.voice_cancel.set()
+
+    def speak(self, text):
+        if not isinstance(text, str) or len(text) > 30000:
+            raise ValueError("Invalid speech text")
+        with self.lock:
+            if self.speech_worker or self.voice_worker:
+                raise RuntimeError("Audio is busy")
+            self.speech_worker = threading.Thread(target=self._speak, args=(text,), daemon=True)
+            self.speech_worker.start()
+
+    def _speak(self, text):
+        try:
+            from voice import Speaker
+            if self.speaker is None:
+                self.speaker = Speaker()
+            self.speaker.speak(text)
+        except Exception as exc:
+            self.notify("error", "Speech unavailable: " + str(exc))
+        finally:
+            with self.lock:
+                self.speech_worker = None
+                self.notify("speech_done", None)

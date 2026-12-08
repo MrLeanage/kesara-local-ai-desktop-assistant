@@ -7,6 +7,16 @@ from .session import Session
 
 def dispatch(session, request):
     command = request.get("command")
+    if command == "info":
+        import model_router
+        provider, model = model_router.chosen_model()
+        return {"provider": provider, "model": model, "project": str(session.cwd)}
+    if command == "voice_start":
+        return session.voice_start()
+    if command == "voice_stop":
+        return session.voice_stop()
+    if command == "speak":
+        return session.speak(request["text"])
     if command == "history":
         return session.history.list_conversations()
     if command == "new":
@@ -23,6 +33,8 @@ def dispatch(session, request):
 
 def main():
     import kesara
+    from .runtime import ensure_ollama
+    ensure_ollama(kesara.BASE)
     from history import ChatHistory
     lock = threading.Lock()
     def emit(value):

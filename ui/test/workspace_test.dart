@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kesara_workspace/main.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:kesara_workspace/workspace.dart';
 
 void main() {
   testWidgets('workspace opens performance screen', (tester) async {
-    await tester.pumpWidget(const KesaraApp());
+    await tester.pumpWidget(const MaterialApp(home: Workspace(connectBackend: false)));
     expect(find.text('KESARA'), findsOneWidget);
-    await tester.tap(find.text('View performance'));
+    await tester.tap(find.text('Performance'));
     await tester.pumpAndSettle();
     expect(find.text('Performance intelligence'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('No benchmark records yet'), 300);

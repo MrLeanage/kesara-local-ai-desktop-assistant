@@ -36,6 +36,8 @@ try {
     Invoke-Checked $python @('-m','src.performance.export')
     $env:KESARA_PERFORMANCE_SNAPSHOT = (Resolve-Path 'data/performance-snapshot.json').Path
 
+    $env:KESARA_ROOT = $root
+    $env:KESARA_PYTHON = $python
     Set-Location $ui
     Write-Host '[3/5] Preparing Flutter Windows application'
     if (-not (Test-Path 'windows/CMakeLists.txt')) {
@@ -74,7 +76,7 @@ try {
             $env:KESARA_PERFORMANCE_SNAPSHOT = $snapshot
         }
     }
-    Write-Host '[5/5] Launching Kesara Flutter preview'
+    Write-Host '[5/5] Launching Kesara Flutter workspace'
     Invoke-Checked $flutter @('run','-d','windows')
 } catch {
     Write-Host "Kesara Flutter launch failed: $_" -ForegroundColor Red

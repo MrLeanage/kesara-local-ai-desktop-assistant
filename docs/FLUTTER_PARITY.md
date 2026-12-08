@@ -1,21 +1,16 @@
-# Full Flutter migration gate
+# Flutter migration status
 
-The headless bridge reuses Kesara's existing run_turn and ChatHistory.
-It uses child-process stdio, not a public network service. Every proposed
-action is explicitly approved or denied; no remembered grants are applied
-in this initial bridge. Cancellation prevents subsequent actions but cannot
-forcibly stop an already executing legacy command. Conversation transcripts
-are persisted; model tool state is not reconstructed on reopening.
+The private child-process bridge now connects the Flutter workspace to the
+existing Python agent, including chat, streamed responses, one-time approval,
+cancellation, persistent transcripts, project selection, manual voice dictation
+and optional spoken replies. Dictation is reviewed before sending. Voice uses
+the existing Python dependencies and may require setup via requirements-lock.txt.
+Ollama starts when the bundled runtime is available.
 
-Before replacing Start Kesara.cmd, validate chat streaming, history, project
-selection, cancellation, action approvals, voice dictation and review,
-speech playback, wake word, camera gestures, native companion windows,
-settings, performance events, startup checks and packaging on Windows.
-Do not remove Tkinter or switch the launcher before parity and test gates.
-Coverage target: 100% for deterministic Python and Dart modules, with
-separate Windows end-to-end tests and performance comparison.
+Remaining parity: persistent approval policies, provider and microphone settings,
+memory editor, name activation, camera gestures, continuous voice conversations,
+native floating companion, live performance refresh, low-priority startup checks,
+packaging and launcher cutover. The existing Tkinter UI remains available.
 
-Run bridge tests from the repository root:
-    python -m unittest discover -s tests/unit/bridge -v
-
-This is the initial backend extraction, not full UI replacement.
+No 100% coverage claim: Windows validation, integration tests and coverage
+measurement are required before replacing the production launcher.
