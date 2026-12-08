@@ -37,14 +37,18 @@ class _PerformancePageState extends State<PerformancePage> {
     return FutureBuilder<Map<String, dynamic>>(
       future: snapshot,
       builder: (context, state) {
-        if (state.hasError) return Center(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Performance snapshot unavailable'),
-            TextButton(onPressed: () => setState(() => snapshot = widget.source.load()), child: const Text('Retry')),
-          ],
-        ));
-        if (!state.hasData) return const Center(child: CircularProgressIndicator());
+        if (state.hasError) {
+          return Center(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Performance snapshot unavailable'),
+              TextButton(onPressed: () => setState(() => snapshot = widget.source.load()), child: const Text('Retry')),
+            ],
+          ));
+        }
+        if (!state.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final records = (state.data!['records'] as List).cast<Map<String, dynamic>>();
         final actual = records.where((r) => ['measurement','baseline'].contains(r['kind'])).firstOrNull;
         final prediction = records.where((r) => r['kind'] == 'prediction').firstOrNull;
