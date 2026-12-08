@@ -24,6 +24,8 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
   String model = 'Not connected';
   String activity = 'No tool activity';
   String issue = '';
+  String voiceIssue = '';
+  double voiceLevel = 0;
   String? approval;
   String approvalText = '';
   bool busy = false;
@@ -90,8 +92,13 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
           approvalText = value['description'].toString();
         case 'dictation':
           input.text = value.toString();
+        case 'level':
+          if (value is num) {
+            voiceLevel = (value.toDouble() / 100).clamp(0.0, 1.0).toDouble();
+          }
         case 'voice_done':
           recording = false;
+          voiceLevel = 0;
         case 'speech_done':
           speaking = false;
         case 'done':
@@ -109,7 +116,12 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
           status = value.toString();
         case 'error':
           issue = value.toString();
-          status = issue;
+          if (issue.startsWith('Voice unavailable') || issue.startsWith('Speech unavailable')) {
+            voiceIssue = issue;
+            status = 'Voice unavailable · text chat remains available';
+          } else {
+            status = 'Task requires attention';
+          }
         case 'status':
         case 'no_speech':
           status = value.toString();
@@ -240,7 +252,11 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
       } catch (_) {}
       return;
     }
-    setState(() => recording = true);
+    setState(() {
+      recording = true;
+      voiceIssue = '';
+      voiceLevel = 0;
+    });
     try {
       await request('voice_start');
     } catch (_) {
@@ -300,7 +316,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
         Expanded(child: messages.isEmpty && partial.isEmpty
           ? Center(child: SingleChildScrollView(padding: const EdgeInsets.all(28), child: Column(
             children: [
-              NeuralOrb(active: busy || recording || speaking),
+              NeuralOrb(active: busy || recording || speaking, listening: recording, speaking: speaking, level: voiceLevel),
               const SizedBox(height: 24),
               Text('What shall we accomplish?', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
               const SizedBox(height: 8),
@@ -349,7 +365,7 @@ class _ChatWorkspaceState extends State<ChatWorkspace> {
           const SizedBox(height: 24),
           Telemetry(label: 'AI ENGINE', value: model, icon: Icons.memory),
           Telemetry(label: 'TASK STATE', value: busy ? 'Executing / thinking' : status, icon: Icons.insights),
-          Telemetry(label: 'VOICE', value: recording ? 'Capturing' : speaking ? 'Speaking' : 'Standby', icon: Icons.mic_none),
+          Telemetry(label: 'VOICE', value: recording ? 'Capturing' : speaking ? 'Speaking' : voiceIssue.isNotEmpty ? 'Unavailable · see diagnostics' : 'Standby', icon: Icons.mic_none),
           Telemetry(label: 'SECURITY', value: approval == null ? 'Approval required for protected actions' : 'Awaiting your decision', icon: Icons.shield_outlined),
           Telemetry(label: 'PROJECT', value: project, icon: Icons.folder_open),
           Telemetry(label: 'LATEST ACTIVITY', value: activity.length > 500 ? activity.substring(0, 500) : activity, icon: Icons.terminal),

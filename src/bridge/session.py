@@ -114,7 +114,7 @@ class Session:
     def _capture(self):
         try:
             import voice
-            voice.ensure_speech_model()
+            voice.ensure_speech_model(lambda message: self.notify('status', message))
             voice.record(self.voice_cancel, self.notify, device=voice.preferred_microphone())
         except Exception as exc:
             self.notify("error", "Voice unavailable: " + str(exc))

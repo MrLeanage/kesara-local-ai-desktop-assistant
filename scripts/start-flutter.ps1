@@ -26,6 +26,17 @@ try {
             throw 'Virtual environment creation did not produce python.exe.'
         }
     }
+    # Install declared voice dependencies only when the import probe fails.
+    & $python -c "import importlib.util as u; import sys; sys.exit(0 if all(u.find_spec(m) is not None for m in ('huggingface_hub','faster_whisper','sounddevice')) else 1)"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host '[Setup] Restoring pinned Python dependencies for voice'
+        try {
+            Invoke-Checked $python @('-m','pip','install','-r','requirements-lock.txt')
+            Invoke-Checked $python @('-m','pip','check')
+        } catch {
+            Write-Warning "Voice setup failed; text workspace remains available. $_"
+        }
+    }
     $flutter = (Get-Command flutter -ErrorAction Stop).Source
     if (-not $SkipChecks) {
         Write-Host '[1/5] Checking Python modules'
@@ -50,6 +61,8 @@ try {
             if (Test-Path $scaffold) { Remove-Item $scaffold -Recurse -Force }
         }
     }
+    # Apply existing Kesara branding to both existing and newly generated runners.
+    Invoke-Checked $python @((Join-Path $root 'scripts/brand-windows.py'))
     # Earlier versions of this launcher created a default counter-app test.
     # Only remove an untracked file that matches that known generated template.
     $template = Join-Path $ui 'test\widget_test.dart'
